@@ -1,0 +1,1649 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TANGKAS - Sistem Monitoring Tahapan Pelaksanaan Kegiatan</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        primary: { 50: '#eff6ff', 100: '#dbeafe', 500: '#3b82f6', 600: '#2563eb', 700: '#1d4ed8', 900: '#1e3a8a' },
+                        jaya: '#f59e0b' // Warna identik emas logo jaya raya
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        .hide-scroll::-webkit-scrollbar { display: none; }
+        
+        /* Modal Animation */
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes slideIn { from { transform: translateY(-20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        .modal-overlay { animation: fadeIn 0.2s ease-out forwards; }
+        .modal-content { animation: slideIn 0.3s ease-out forwards; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased overflow-hidden">
+
+    <!-- Custom Dialog Modal (Replaces alert/confirm) -->
+    <div id="dialog-modal" class="fixed inset-0 z-[100] hidden items-center justify-center">
+        <div class="modal-overlay absolute inset-0 bg-slate-900/50 backdrop-blur-sm" onclick="closeDialog()"></div>
+        <div class="modal-content relative bg-white rounded-xl shadow-2xl w-full max-w-md p-6 m-4 border border-slate-100">
+            <div class="flex items-center gap-3 mb-4">
+                <div id="dialog-icon" class="p-2 rounded-full bg-blue-100 text-blue-600"></div>
+                <h3 id="dialog-title" class="text-lg font-bold text-slate-800">Judul</h3>
+            </div>
+            <p id="dialog-message" class="text-slate-600 mb-6">Pesan...</p>
+            <div class="flex justify-end gap-3" id="dialog-actions">
+                <button onclick="closeDialog()" class="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors">Tutup</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- LOGIN VIEW -->
+    <div id="login-view" class="fixed inset-0 z-50 flex items-center justify-center bg-[url('https://images.unsplash.com/photo-1577717903315-1691ae25ab3f?q=80&w=2070&auto=format&fit=crop')] bg-cover bg-center">
+        <div class="absolute inset-0 bg-slate-900/70 backdrop-blur-sm"></div>
+        
+        <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-md p-8 m-4 z-10 border-t-4 border-primary-600">
+            <div class="flex flex-col items-center mb-8">
+                <div class="w-20 h-20 bg-gradient-to-br from-blue-600 to-primary-800 rounded-full flex items-center justify-center mb-4 shadow-xl border-4 border-white p-1">
+                    <img src="https://upload.wikimedia.org/wikipedia/commons/e/e8/Coat_of_arms_of_Jakarta.svg" alt="Logo Jakarta Pusat" class="w-12 h-12 object-contain drop-shadow" onerror="this.onerror=null; this.src='https://placehold.co/60x60/2563eb/ffffff?text=JP'">
+                </div>
+                <h1 class="text-2xl font-bold text-slate-800 tracking-tight">TANGKAS</h1>
+                <p class="text-xs font-semibold text-primary-600 uppercase tracking-widest mt-0.5">Kota Administrasi Jakarta Pusat</p>
+                <p class="text-sm text-slate-500 text-center mt-1">Sistem Monitoring Tahapan Pelaksanaan<br>Kegiatan Kecamatan Menteng</p>
+            </div>
+
+            <form id="login-form" onsubmit="handleLogin(event)">
+                <div class="space-y-5">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">Username / Email</label>
+                        <div class="relative">
+                            <i class="ph ph-user absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-lg"></i>
+                            <input type="text" id="login-user" required class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none transition-all" value="admin" placeholder="Masukkan username">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">Password</label>
+                        <div class="relative">
+                            <i class="ph ph-lock absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-lg"></i>
+                            <input type="password" id="login-pass" required class="w-full pl-10 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none transition-all" value="admin123" placeholder="Masukkan password">
+                            <button type="button" onclick="togglePassword()" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                                <i class="ph ph-eye text-lg" id="eye-icon"></i>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div id="login-error" class="hidden text-sm text-red-600 bg-red-50 p-2.5 rounded-lg border border-red-100 flex items-center gap-2">
+                        <i class="ph ph-warning-circle text-lg"></i>
+                        <span>Username atau password salah.</span>
+                    </div>
+
+                    <button type="submit" class="w-full bg-primary-600 hover:bg-primary-700 text-white font-medium py-2.5 rounded-lg transition-colors flex items-center justify-center gap-2 shadow-lg shadow-primary-500/30">
+                        Masuk <i class="ph ph-sign-in text-lg"></i>
+                    </button>
+                </div>
+                
+                <div class="mt-6 text-center text-xs text-slate-400 bg-slate-50 p-3 rounded-lg">
+                    <p class="font-medium text-slate-600 mb-1">Akun Demo:</p>
+                    <p>Admin: admin / admin123</p>
+                    <p>Pimpinan: pimpinan / pimpinan123</p>
+                    <p>Pengelola: pengelola / pengelola123</p>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- APP CONTAINER -->
+    <div id="app-view" class="hidden h-screen w-full flex bg-slate-50">
+        
+        <!-- SIDEBAR -->
+        <aside id="sidebar" class="w-64 bg-slate-900 text-slate-300 flex flex-col transition-all duration-300 z-40 relative">
+            <div class="h-16 flex items-center px-4 border-b border-slate-800 bg-slate-950">
+                <div class="w-9 h-9 bg-blue-600/20 border border-blue-500/40 rounded-full flex items-center justify-center mr-3 shadow-md p-1 shrink-0">
+                    <img src="https://upload.wikimedia.org/wikipedia/commons/e/e8/Coat_of_arms_of_Jakarta.svg" alt="Logo Jakarta Pusat" class="w-6 h-6 object-contain" onerror="this.onerror=null; this.src='https://placehold.co/40x40/2563eb/ffffff?text=JP'">
+                </div>
+                <div>
+                    <h2 class="text-white font-bold text-base leading-tight">TANGKAS</h2>
+                    <p class="text-[10px] text-blue-400 font-medium">Kecamatan Menteng</p>
+                </div>
+            </div>
+
+            <div class="flex-1 overflow-y-auto py-4 px-3 space-y-1 hide-scroll" id="sidebar-menu">
+                <!-- Menu items generated by JS based on Role -->
+            </div>
+
+            <div class="p-4 border-t border-slate-800 bg-slate-950">
+                <div class="flex items-center gap-3 mb-4">
+                    <div class="w-10 h-10 rounded-full bg-slate-700 flex items-center justify-center text-white font-bold" id="user-avatar">A</div>
+                    <div>
+                        <p class="text-sm font-medium text-white truncate w-32" id="user-name">Admin</p>
+                        <p class="text-xs text-slate-400" id="user-role">Administrator</p>
+                    </div>
+                </div>
+                <button onclick="logout()" class="w-full flex items-center justify-center gap-2 py-2 px-3 text-sm font-medium text-red-400 hover:bg-red-500/10 hover:text-red-300 rounded-lg transition-colors">
+                    <i class="ph ph-sign-out"></i> Keluar
+                </button>
+            </div>
+        </aside>
+
+        <!-- MAIN CONTENT -->
+        <main class="flex-1 flex flex-col min-w-0 overflow-hidden relative">
+            
+            <!-- HEADER -->
+            <header class="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-6 z-30 shadow-sm">
+                <div class="flex items-center gap-4">
+                    <button class="md:hidden text-slate-500 hover:text-slate-700" onclick="toggleSidebar()">
+                        <i class="ph ph-list text-2xl"></i>
+                    </button>
+                    <div>
+                        <h2 class="text-xl font-bold text-slate-800 hidden sm:block">MONITORING KEGIATAN KECAMATAN MENTENG</h2>
+                        <h2 class="text-lg font-bold text-slate-800 sm:hidden">TANGKAS</h2>
+                    </div>
+                </div>
+                
+                <div class="flex items-center gap-4">
+                    <div class="relative">
+                        <button class="text-slate-500 hover:text-slate-700 relative p-2" onclick="showNotifications()">
+                            <i class="ph ph-bell text-xl"></i>
+                            <span class="absolute top-1 right-1 w-2.5 h-2.5 bg-red-500 rounded-full" id="notif-badge"></span>
+                        </button>
+                    </div>
+                    <div class="text-sm text-slate-500 hidden md:block" id="current-date"></div>
+                </div>
+            </header>
+
+            <!-- CONTENT AREA (ROUTER OUTLET) -->
+            <div id="content-area" class="flex-1 overflow-y-auto p-4 md:p-6 bg-slate-50 relative">
+                <!-- Views will be injected here -->
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // --- 1. GLOBAL STATE & MODELS ---
+        
+        const TAHAPAN_MASTER = [
+            { no: 1, nama: "Pembuatan KAK", hari: 5 },
+            { no: 2, nama: "Pembuatan RAB dan HPS", hari: 8 },
+            { no: 3, nama: "Pembuatan Spesifikasi Kegiatan", hari: 5 },
+            { no: 4, nama: "Pembuatan Rancangan Kontrak", hari: 5 },
+            { no: 5, nama: "Pemilihan Penyedia", hari: 24 },
+            { no: 6, nama: "Pelaksanaan Kegiatan", hari: 28 },
+            { no: 7, nama: "Serah Terima Pekerjaan", hari: 0 }, // Sama dgn selesai pelaksanaan
+            { no: 8, nama: "Pembuatan Laporan Kegiatan", hari: 5 }
+        ];
+
+        let state = {
+            currentUser: null,
+            users: [
+                { id: 'u1', username: 'admin', password: 'admin123', nama: 'Administrator', role: 'Admin', unit: 'Semua' },
+                { id: 'u2', username: 'pimpinan', password: 'pimpinan123', nama: 'Camat Menteng', role: 'Pimpinan', unit: 'Semua' },
+                { id: 'u3', username: 'pengelola', password: 'pengelola123', nama: 'Staf Ekbang', role: 'Pengelola', unit: 'Seksi Ekbang' }
+            ],
+            kegiatan: [],
+            tahapan: [],
+            logs: [],
+            settings: {
+                lockStages: true, // Prevent skipping stages
+                tahunAnggaran: 2026
+            }
+        };
+
+        // --- 2. DUMMY DATA GENERATOR ---
+        function generateDummyData() {
+            const units = ['Seksi Pemerintahan', 'Seksi Ekbang', 'Seksi Kesra', 'Subbag Umum', 'Subbag Keuangan', 'Subbag Program'];
+            const statuses = ['Selesai', 'Dalam Proses', 'Belum Dimulai', 'Terlambat', 'Terkendala'];
+            
+            const today = new Date('2026-08-28'); // Using current context date
+            
+            for (let i = 1; i <= 12; i++) {
+                const kId = 'K' + String(i).padStart(3, '0');
+                const pagu = Math.floor(Math.random() * 500) * 1000000 + 50000000; // 50M to 550M
+                
+                // Determine a realistic status scenario
+                let scenario = i % 5; 
+                let kStatus, kProgres, realisasi;
+                
+                let k = {
+                    id: kId,
+                    kode_kegiatan: `1.0.${i}.2026`,
+                    nama_kegiatan: `Kegiatan Pembangunan dan Pemeliharaan Infrastruktur Tahap ${i}`,
+                    program: 'Program Pembangunan Daerah',
+                    unit: units[i % units.length],
+                    penanggung_jawab: 'Kasi ' + units[i % units.length].split(' ')[1],
+                    pic: 'Staf ' + i,
+                    pagu: pagu,
+                    realisasi: 0,
+                    tanggal_mulai: '2026-06-01',
+                    tanggal_selesai: '2026-11-30',
+                    status: '',
+                    progres: 0
+                };
+                state.kegiatan.push(k);
+
+                // Generate 8 stages based on scenario
+                let totalProgres = 0;
+                let k_realisasi = 0;
+
+                TAHAPAN_MASTER.forEach(tm => {
+                    let tStart = new Date(today); tStart.setDate(today.getDate() - (40 - tm.no * 5));
+                    let tEnd = new Date(tStart); tEnd.setDate(tStart.getDate() + tm.hari);
+                    
+                    let tStatus = 'Belum Dimulai';
+                    let tProgres = 0;
+                    let tKendala = '';
+                    let tTindakLanjut = '';
+                    
+                    // Logic to make dummy data realistic
+                    if (scenario === 0) { // All done
+                        tStatus = 'Selesai'; tProgres = 100;
+                    } else if (scenario === 1) { // Halfway
+                        if (tm.no <= 4) { tStatus = 'Selesai'; tProgres = 100; }
+                        else if (tm.no === 5) { tStatus = 'Dalam Proses'; tProgres = 60; }
+                    } else if (scenario === 2) { // Late early
+                        if (tm.no === 1) { tStatus = 'Selesai'; tProgres = 100; }
+                        else if (tm.no === 2) { tStatus = 'Terlambat'; tProgres = 40; tKendala = 'Dokumen pendukung kurang'; }
+                    } else if (scenario === 3) { // Terkendala
+                        if (tm.no <= 5) { tStatus = 'Selesai'; tProgres = 100; }
+                        else if (tm.no === 6) { tStatus = 'Terkendala'; tProgres = 20; tKendala = 'Cuaca buruk'; tTindakLanjut = 'Penjadwalan ulang';}
+                    } // scenario 4: Belum mulai semua (default)
+
+                    if (tStatus === 'Selesai' && tm.no === 6) k_realisasi = pagu * 0.9; // Simulate spending at implementation
+
+                    state.tahapan.push({
+                        id: `T-${kId}-${tm.no}`,
+                        kegiatan_id: kId,
+                        nomor_tahap: tm.no,
+                        nama_tahap: tm.nama,
+                        bobot: 12.5,
+                        target_mulai: tStart.toISOString().split('T')[0],
+                        target_selesai: tEnd.toISOString().split('T')[0],
+                        tanggal_realisasi: tStatus === 'Selesai' ? tEnd.toISOString().split('T')[0] : '',
+                        progres: tProgres,
+                        status: tStatus,
+                        pic: k.pic,
+                        kendala: tKendala,
+                        tindak_lanjut: tTindakLanjut,
+                        catatan: '',
+                        nilai_rab: tm.no === 2 ? pagu * 0.95 : 0,
+                        nilai_hps: tm.no === 2 ? pagu * 0.92 : 0,
+                        nilai_kontrak: tm.no === 5 ? pagu * 0.9 : 0
+                    });
+
+                    totalProgres += tProgres;
+                });
+
+                k.progres = totalProgres / 8;
+                k.realisasi = k_realisasi;
+                
+                // Determine Kegiatan Status
+                if (k.progres === 100) k.status = 'Selesai';
+                else if (k.progres === 0) k.status = 'Belum Dimulai';
+                else if (state.tahapan.some(t => t.kegiatan_id === kId && t.status === 'Terlambat')) k.status = 'Terlambat';
+                else if (state.tahapan.some(t => t.kegiatan_id === kId && t.status === 'Terkendala')) k.status = 'Terkendala';
+                else k.status = 'Dalam Proses';
+            }
+        }
+
+        generateDummyData();
+
+        // --- 3. UTILITY FUNCTIONS ---
+        const formatRp = (angka) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(angka);
+        const formatTgl = (tgl) => {
+            if(!tgl) return '-';
+            const d = new Date(tgl);
+            return isNaN(d) ? tgl : d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+        };
+        const getStatusColor = (status) => {
+            const colors = {
+                'Selesai': 'bg-green-100 text-green-700 border-green-200',
+                'Dalam Proses': 'bg-blue-100 text-blue-700 border-blue-200',
+                'Belum Dimulai': 'bg-slate-100 text-slate-700 border-slate-200',
+                'Terlambat': 'bg-red-100 text-red-700 border-red-200',
+                'Terkendala': 'bg-orange-100 text-orange-700 border-orange-200'
+            };
+            return colors[status] || 'bg-gray-100 text-gray-700';
+        };
+
+        // --- STREAMING_CHUNK:Custom Dialog Component Logic ---
+        function showDialog(title, message, type = 'info', onConfirm = null) {
+            const dialog = document.getElementById('dialog-modal');
+            const icon = document.getElementById('dialog-icon');
+            const actions = document.getElementById('dialog-actions');
+            
+            document.getElementById('dialog-title').innerText = title;
+            document.getElementById('dialog-message').innerText = message;
+            
+            let iconHtml = '', iconClass = '';
+            if (type === 'error' || type === 'warning') {
+                iconHtml = '<i class="ph ph-warning-circle text-2xl"></i>';
+                iconClass = type === 'error' ? 'bg-red-100 text-red-600' : 'bg-orange-100 text-orange-600';
+            } else if (type === 'success') {
+                iconHtml = '<i class="ph ph-check-circle text-2xl"></i>';
+                iconClass = 'bg-green-100 text-green-600';
+            } else {
+                iconHtml = '<i class="ph ph-info text-2xl"></i>';
+                iconClass = 'bg-blue-100 text-blue-600';
+            }
+            icon.innerHTML = iconHtml;
+            icon.className = `p-2 rounded-full ${iconClass}`;
+
+            actions.innerHTML = '';
+            if (onConfirm) {
+                actions.innerHTML = `
+                    <button onclick="closeDialog()" class="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors">Batal</button>
+                    <button id="dialog-confirm-btn" class="px-4 py-2 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 rounded-lg transition-colors">Ya, Lanjutkan</button>
+                `;
+                document.getElementById('dialog-confirm-btn').onclick = () => {
+                    onConfirm();
+                    closeDialog();
+                };
+            } else {
+                actions.innerHTML = `<button onclick="closeDialog()" class="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors">Tutup</button>`;
+            }
+            
+            dialog.classList.remove('hidden');
+            dialog.classList.add('flex');
+        }
+
+        function closeDialog() {
+            const dialog = document.getElementById('dialog-modal');
+            dialog.classList.add('hidden');
+            dialog.classList.remove('flex');
+        }
+
+        function showToast(msg, type='success') {
+            const toast = document.createElement('div');
+            const bg = type === 'success' ? 'bg-green-600' : 'bg-red-600';
+            toast.className = `fixed bottom-4 right-4 ${bg} text-white px-6 py-3 rounded-lg shadow-xl z-[200] transform transition-all duration-300 translate-y-10 opacity-0 flex items-center gap-2`;
+            toast.innerHTML = `<i class="ph ${type==='success'?'ph-check-circle':'ph-warning-circle'} text-xl"></i> <span>${msg}</span>`;
+            document.body.appendChild(toast);
+            
+            setTimeout(() => { toast.classList.remove('translate-y-10', 'opacity-0'); }, 10);
+            setTimeout(() => { 
+                toast.classList.add('opacity-0', 'translate-y-10'); 
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // --- STREAMING_CHUNK:Authentication and Routing ---
+        function togglePassword() {
+            const input = document.getElementById('login-pass');
+            const icon = document.getElementById('eye-icon');
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.classList.replace('ph-eye', 'ph-eye-slash');
+            } else {
+                input.type = 'password';
+                icon.classList.replace('ph-eye-slash', 'ph-eye');
+            }
+        }
+
+        function handleLogin(e) {
+            e.preventDefault();
+            const u = document.getElementById('login-user').value;
+            const p = document.getElementById('login-pass').value;
+            
+            const user = state.users.find(x => x.username === u && x.password === p);
+            
+            if (user) {
+                state.currentUser = user;
+                document.getElementById('login-view').classList.add('hidden');
+                document.getElementById('app-view').classList.remove('hidden');
+                initAppUI();
+            } else {
+                document.getElementById('login-error').classList.remove('hidden');
+            }
+        }
+
+        function logout() {
+            state.currentUser = null;
+            document.getElementById('app-view').classList.add('hidden');
+            document.getElementById('login-view').classList.remove('hidden');
+            document.getElementById('login-error').classList.add('hidden');
+            document.getElementById('login-form').reset();
+        }
+
+        // --- ROUTER ---
+        let currentRoute = 'dashboard';
+        
+        function navigate(route, params = {}) {
+            currentRoute = route;
+            renderSidebar(); // Update active state
+            
+            const content = document.getElementById('content-area');
+            content.innerHTML = '<div class="flex h-full items-center justify-center"><i class="ph ph-spinner-gap animate-spin text-4xl text-primary-500"></i></div>';
+            
+            setTimeout(() => {
+                switch(route) {
+                    case 'dashboard': content.innerHTML = viewDashboard(); renderCharts(); break;
+                    case 'executive': content.innerHTML = viewExecutive(); renderExecCharts(); break;
+                    case 'kegiatan': content.innerHTML = viewKegiatanList(); break;
+                    case 'kegiatan-detail': content.innerHTML = viewKegiatanDetail(params.id); break;
+                    case 'monitoring-8': content.innerHTML = viewMonitoring8(); break;
+                    case 'anggaran': content.innerHTML = viewAnggaran(); renderAnggaranCharts(); break;
+                    case 'early-warning': content.innerHTML = viewEarlyWarning(); break;
+                    case 'kendala': content.innerHTML = viewKendala(); break;
+                    case 'repository': content.innerHTML = viewRepository(); break;
+                    case 'laporan': content.innerHTML = viewLaporan(); break;
+                    case 'users': content.innerHTML = viewUsers(); break;
+                    default: content.innerHTML = `<div class="p-8 text-center text-slate-500">Halaman belum tersedia</div>`;
+                }
+            }, 100);
+        }
+
+        // --- STREAMING_CHUNK:Layout Components Generation ---
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            sidebar.classList.toggle('-translate-x-full');
+            sidebar.classList.toggle('absolute');
+            sidebar.classList.toggle('z-50');
+            sidebar.classList.toggle('h-full');
+        }
+
+        function initAppUI() {
+            document.getElementById('user-name').innerText = state.currentUser.nama;
+            document.getElementById('user-role').innerText = state.currentUser.role;
+            document.getElementById('user-avatar').innerText = state.currentUser.nama.charAt(0).toUpperCase();
+            
+            const today = new Date();
+            const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+            document.getElementById('current-date').innerText = today.toLocaleDateString('id-ID', options);
+            
+            navigate(state.currentUser.role === 'Pimpinan' ? 'executive' : 'dashboard');
+        }
+
+        function renderSidebar() {
+            const menu = document.getElementById('sidebar-menu');
+            const role = state.currentUser.role;
+            
+            const navItems = [
+                { id: 'dashboard', label: 'Dashboard', icon: 'ph-squares-four', roles: ['Admin', 'Pengelola', 'Pimpinan'] },
+                { id: 'executive', label: 'Executive View', icon: 'ph-presentation-chart', roles: ['Admin', 'Pimpinan'] },
+                { id: 'separator1', isDivider: true, roles: ['Admin', 'Pengelola', 'Pimpinan'] },
+                { id: 'kegiatan', label: 'Data Kegiatan', icon: 'ph-folder-open', roles: ['Admin', 'Pengelola', 'Pimpinan'] },
+                { id: 'monitoring-8', label: 'Monitoring 8 Tahapan', icon: 'ph-git-merge', roles: ['Admin', 'Pengelola', 'Pimpinan'] },
+                { id: 'anggaran', label: 'Mon. Anggaran', icon: 'ph-coins', roles: ['Admin', 'Pengelola', 'Pimpinan'] },
+                { id: 'separator2', isDivider: true, roles: ['Admin', 'Pengelola', 'Pimpinan'] },
+                { id: 'early-warning', label: 'Early Warning', icon: 'ph-warning', roles: ['Admin', 'Pimpinan'] },
+                { id: 'kendala', label: 'Kendala & Tindak Lanjut', icon: 'ph-wrench', roles: ['Admin', 'Pengelola', 'Pimpinan'] },
+                { id: 'repository', label: 'Dokumen Repository', icon: 'ph-folder-notch-open', roles: ['Admin', 'Pengelola', 'Pimpinan'] },
+                { id: 'laporan', label: 'Laporan Monitoring', icon: 'ph-file-text', roles: ['Admin', 'Pengelola', 'Pimpinan'] },
+                { id: 'separator3', isDivider: true, roles: ['Admin'] },
+                { id: 'users', label: 'Manajemen Pengguna', icon: 'ph-users', roles: ['Admin'] }
+            ];
+
+            menu.innerHTML = navItems.filter(item => item.roles.includes(role)).map(item => {
+                if (item.isDivider) return `<div class="h-px bg-slate-800 my-2 mx-2"></div>`;
+                
+                const isActive = currentRoute === item.id || (currentRoute === 'kegiatan-detail' && item.id === 'kegiatan');
+                const baseCls = "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors font-medium";
+                const activeCls = isActive ? "bg-primary-600 text-white shadow-md shadow-primary-900/20" : "text-slate-400 hover:bg-slate-800 hover:text-white";
+                
+                return `
+                    <button onclick="navigate('${item.id}')" class="w-full ${baseCls} ${activeCls}">
+                        <i class="ph ${item.icon} text-lg ${isActive ? 'text-white' : 'text-slate-400'}"></i>
+                        <span>${item.label}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        // --- STREAMING_CHUNK:Dashboard Views (Admin/Pengelola) ---
+        function viewDashboard() {
+            // Calculate Stats
+            const total = state.kegiatan.length;
+            const selesai = state.kegiatan.filter(k => k.status === 'Selesai').length;
+            const proses = state.kegiatan.filter(k => k.status === 'Dalam Proses').length;
+            const belum = state.kegiatan.filter(k => k.status === 'Belum Dimulai').length;
+            const terlambat = state.kegiatan.filter(k => k.status === 'Terlambat').length;
+            
+            const totalPagu = state.kegiatan.reduce((s, k) => s + k.pagu, 0);
+            const totalReal = state.kegiatan.reduce((s, k) => s + k.realisasi, 0);
+            const persenSerap = totalPagu ? ((totalReal / totalPagu) * 100).toFixed(2) : 0;
+
+            return `
+                <div class="space-y-6">
+                    <!-- Filters -->
+                    <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-wrap gap-4 items-end">
+                        <div class="flex-1 min-w-[150px]">
+                            <label class="block text-xs font-medium text-slate-500 mb-1">Tahun Anggaran</label>
+                            <select class="w-full text-sm border-slate-200 rounded-lg focus:ring-primary-500 focus:border-primary-500"><option>2026</option></select>
+                        </div>
+                        <div class="flex-1 min-w-[150px]">
+                            <label class="block text-xs font-medium text-slate-500 mb-1">Unit Pelaksana</label>
+                            <select class="w-full text-sm border-slate-200 rounded-lg focus:ring-primary-500 focus:border-primary-500"><option>Semua Unit</option></select>
+                        </div>
+                        <button class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2 rounded-lg text-sm font-medium transition-colors border border-slate-300">
+                            <i class="ph ph-funnel"></i> Filter
+                        </button>
+                    </div>
+
+                    <!-- Stats Cards -->
+                    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+                        ${[
+                            { l: 'Total Kegiatan', v: total, c: 'text-blue-600', bg: 'bg-blue-50', i: 'ph-list-numbers' },
+                            { l: 'Selesai', v: selesai, c: 'text-green-600', bg: 'bg-green-50', i: 'ph-check-circle' },
+                            { l: 'Dalam Proses', v: proses, c: 'text-sky-600', bg: 'bg-sky-50', i: 'ph-spinner-gap' },
+                            { l: 'Terlambat', v: terlambat, c: 'text-red-600', bg: 'bg-red-50', i: 'ph-warning-circle' },
+                            { l: 'Belum Dimulai', v: belum, c: 'text-slate-600', bg: 'bg-slate-100', i: 'ph-pause-circle' }
+                        ].map(s => `
+                            <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex items-center gap-4">
+                                <div class="w-12 h-12 rounded-full ${s.bg} ${s.c} flex items-center justify-center text-2xl shrink-0"><i class="ph ${s.i}"></i></div>
+                                <div><p class="text-xs text-slate-500 font-medium">${s.l}</p><h3 class="text-2xl font-bold text-slate-800 leading-none mt-1">${s.v}</h3></div>
+                            </div>
+                        `).join('')}
+                    </div>
+
+                    <div class="grid lg:grid-cols-3 gap-6">
+                        <!-- Chart 1 -->
+                        <div class="lg:col-span-2 bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+                            <h3 class="text-base font-bold text-slate-800 mb-4">Progres vs Target Waktu</h3>
+                            <div class="h-72"><canvas id="chart-progress"></canvas></div>
+                        </div>
+                        
+                        <!-- Financial Widget -->
+                        <div class="bg-gradient-to-br from-primary-800 to-slate-900 rounded-xl shadow-lg p-6 text-white flex flex-col relative overflow-hidden">
+                            <div class="absolute -right-10 -top-10 w-40 h-40 bg-white/10 rounded-full blur-2xl"></div>
+                            <h3 class="text-sm font-medium text-slate-300 mb-1">Penyerapan Anggaran</h3>
+                            <div class="text-3xl font-bold mb-6">${persenSerap}%</div>
+                            
+                            <div class="space-y-4 flex-1">
+                                <div>
+                                    <p class="text-xs text-slate-400 mb-1">Total Pagu</p>
+                                    <p class="text-lg font-semibold">${formatRp(totalPagu)}</p>
+                                </div>
+                                <div>
+                                    <p class="text-xs text-slate-400 mb-1">Realisasi</p>
+                                    <p class="text-lg font-semibold text-green-400">${formatRp(totalReal)}</p>
+                                </div>
+                            </div>
+                            <div class="mt-4 pt-4 border-t border-white/10">
+                                <button onclick="navigate('anggaran')" class="text-sm text-primary-300 hover:text-white flex items-center gap-1 transition-colors">
+                                    Detail Anggaran <i class="ph ph-arrow-right"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderCharts() {
+            const ctx = document.getElementById('chart-progress');
+            if(!ctx) return;
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: state.kegiatan.map(k => k.id),
+                    datasets: [{
+                        label: 'Progres (%)',
+                        data: state.kegiatan.map(k => k.progres),
+                        backgroundColor: '#3b82f6',
+                        borderRadius: 4
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, max: 100 } }, plugins: { legend: {display: false} } }
+            });
+        }
+
+        // --- STREAMING_CHUNK:Executive Dashboard (Pimpinan) ---
+        function viewExecutive() {
+             const terlambat = state.kegiatan.filter(k => k.status === 'Terlambat');
+             
+             return `
+                <div class="space-y-6">
+                    <div class="bg-primary-900 rounded-xl p-6 text-white shadow-lg flex flex-col md:flex-row justify-between items-center gap-6">
+                        <div>
+                            <h2 class="text-2xl font-bold mb-2">Executive Monitoring</h2>
+                            <p class="text-primary-200 text-sm max-w-xl">Ringkasan strategis pelaksanaan kegiatan Kecamatan Menteng. Fokus pada percepatan penyerapan anggaran dan mitigasi risiko keterlambatan.</p>
+                        </div>
+                        <div class="text-right">
+                            <p class="text-sm text-primary-200">Rata-rata Progres</p>
+                            <p class="text-4xl font-bold text-jaya">${(state.kegiatan.reduce((s,k)=>s+k.progres,0)/state.kegiatan.length).toFixed(1)}%</p>
+                        </div>
+                    </div>
+
+                    <div class="grid lg:grid-cols-2 gap-6">
+                        <!-- Attention needed -->
+                        <div class="bg-white rounded-xl shadow-sm border border-red-200 overflow-hidden">
+                            <div class="bg-red-50 p-4 border-b border-red-100 flex items-center gap-2">
+                                <i class="ph ph-warning text-red-600 text-xl"></i>
+                                <h3 class="font-bold text-red-800">Kegiatan Memerlukan Perhatian (${terlambat.length})</h3>
+                            </div>
+                            <div class="p-0">
+                                ${terlambat.length === 0 ? '<p class="p-4 text-center text-slate-500">Semua kegiatan berjalan sesuai jadwal.</p>' : 
+                                  `<ul class="divide-y divide-slate-100">
+                                    ${terlambat.map(k => `
+                                        <li class="p-4 hover:bg-slate-50 flex justify-between items-center cursor-pointer" onclick="navigate('kegiatan-detail', {id: '${k.id}'})">
+                                            <div>
+                                                <p class="font-semibold text-slate-800 text-sm">${k.nama_kegiatan}</p>
+                                                <p class="text-xs text-red-600 mt-1">Status: Terlambat di beberapa tahapan</p>
+                                            </div>
+                                            <i class="ph ph-caret-right text-slate-400"></i>
+                                        </li>
+                                    `).join('')}
+                                  </ul>`
+                                }
+                            </div>
+                        </div>
+                        
+                        <!-- Penyerapan -->
+                        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+                            <h3 class="text-base font-bold text-slate-800 mb-4">Trend Penyerapan Anggaran</h3>
+                            <div class="h-64"><canvas id="chart-exec-budget"></canvas></div>
+                        </div>
+                    </div>
+                </div>
+             `;
+        }
+
+        function renderExecCharts() {
+            const ctx = document.getElementById('chart-exec-budget');
+            if(!ctx) return;
+            new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Terserap', 'Sisa'],
+                    datasets: [{
+                        data: [
+                            state.kegiatan.reduce((s, k) => s + k.realisasi, 0),
+                            state.kegiatan.reduce((s, k) => s + (k.pagu - k.realisasi), 0)
+                        ],
+                        backgroundColor: ['#10b981', '#f1f5f9'],
+                        borderWidth: 0
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, cutout: '70%' }
+            });
+        }
+
+        // --- STREAMING_CHUNK:Data Kegiatan List Logic ---
+        function viewKegiatanList() {
+            const tbody = state.kegiatan.map((k, idx) => {
+                // Find current active stage
+                const tahapanKegiatan = state.tahapan.filter(t => t.kegiatan_id === k.id).sort((a,b)=>a.nomor_tahap-b.nomor_tahap);
+                let currentTahap = tahapanKegiatan.find(t => t.progres < 100);
+                if (!currentTahap) currentTahap = { nama_tahap: 'SELESAI' }; // All 100%
+
+                return `
+                <tr class="hover:bg-slate-50 transition-colors border-b border-slate-100 last:border-0">
+                    <td class="px-4 py-3 text-sm text-slate-500 text-center">${idx + 1}</td>
+                    <td class="px-4 py-3">
+                        <p class="text-sm font-bold text-slate-800">${k.kode_kegiatan}</p>
+                        <p class="text-xs text-slate-500 line-clamp-1 w-48" title="${k.nama_kegiatan}">${k.nama_kegiatan}</p>
+                    </td>
+                    <td class="px-4 py-3 text-sm text-slate-600">${k.unit}</td>
+                    <td class="px-4 py-3">
+                        <p class="text-sm font-medium text-slate-800">${formatRp(k.pagu)}</p>
+                    </td>
+                    <td class="px-4 py-3">
+                        <div class="flex items-center gap-2">
+                            <div class="w-full bg-slate-200 rounded-full h-1.5 w-16">
+                                <div class="bg-primary-600 h-1.5 rounded-full" style="width: ${k.progres}%"></div>
+                            </div>
+                            <span class="text-xs font-bold text-slate-700">${k.progres.toFixed(1)}%</span>
+                        </div>
+                    </td>
+                    <td class="px-4 py-3 text-xs text-slate-600">${currentTahap.nama_tahap}</td>
+                    <td class="px-4 py-3">
+                        <span class="px-2.5 py-1 rounded-md text-[11px] font-bold uppercase tracking-wider border ${getStatusColor(k.status)}">
+                            ${k.status}
+                        </span>
+                    </td>
+                    <td class="px-4 py-3 text-center">
+                        <button onclick="navigate('kegiatan-detail', {id: '${k.id}'})" class="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="Detail">
+                            <i class="ph ph-eye text-lg"></i>
+                        </button>
+                        ${(state.currentUser.role === 'Admin' || state.currentUser.role === 'Pengelola') ? `
+                        <button onclick="deleteKegiatan('${k.id}')" class="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition-colors" title="Hapus">
+                            <i class="ph ph-trash text-lg"></i>
+                        </button>
+                        ` : ''}
+                    </td>
+                </tr>
+            `}).join('');
+
+            return `
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden flex flex-col h-[calc(100vh-120px)]">
+                    <!-- Header Actions -->
+                    <div class="p-4 border-b border-slate-200 flex flex-col sm:flex-row justify-between items-center gap-4 bg-slate-50/50">
+                        <h3 class="text-lg font-bold text-slate-800">Daftar Kegiatan</h3>
+                        <div class="flex gap-2">
+                            <div class="relative">
+                                <i class="ph ph-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                                <input type="text" placeholder="Cari kegiatan..." class="pl-9 pr-4 py-2 text-sm border border-slate-200 rounded-lg focus:ring-2 focus:ring-primary-500 w-full sm:w-64">
+                            </div>
+                            ${(state.currentUser.role === 'Admin' || state.currentUser.role === 'Pengelola') ? `
+                            <button onclick="openFormKegiatan()" class="bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-2 shadow-sm whitespace-nowrap">
+                                <i class="ph ph-plus"></i> Tambah Kegiatan
+                            </button>
+                            ` : ''}
+                        </div>
+                    </div>
+                    
+                    <!-- Table -->
+                    <div class="flex-1 overflow-auto">
+                        <table class="w-full text-left whitespace-nowrap">
+                            <thead class="bg-slate-100 text-slate-600 text-xs uppercase font-bold sticky top-0 z-10">
+                                <tr>
+                                    <th class="px-4 py-3 text-center w-12">No</th>
+                                    <th class="px-4 py-3">Kode & Nama</th>
+                                    <th class="px-4 py-3">Unit/Pelaksana</th>
+                                    <th class="px-4 py-3">Pagu</th>
+                                    <th class="px-4 py-3 w-32">Progres</th>
+                                    <th class="px-4 py-3">Tahap Saat Ini</th>
+                                    <th class="px-4 py-3 text-center">Status</th>
+                                    <th class="px-4 py-3 text-center w-24">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${tbody}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Form Tambah Modal (Hidden) -->
+                <div id="modal-kegiatan" class="fixed inset-0 z-[100] hidden items-center justify-center">
+                    <div class="modal-overlay absolute inset-0 bg-slate-900/50 backdrop-blur-sm" onclick="closeFormKegiatan()"></div>
+                    <div class="modal-content relative bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-hidden flex flex-col border border-slate-100 m-4">
+                        <div class="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50">
+                            <h3 class="text-lg font-bold text-slate-800">Tambah Kegiatan Baru</h3>
+                            <button onclick="closeFormKegiatan()" class="text-slate-400 hover:text-slate-600"><i class="ph ph-x text-xl"></i></button>
+                        </div>
+                        <div class="p-6 overflow-y-auto custom-scrollbar flex-1">
+                            <form id="form-kegiatan" onsubmit="saveKegiatan(event)" class="space-y-4">
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div><label class="block text-xs font-medium text-slate-700 mb-1">Kode Kegiatan</label><input type="text" id="fk_kode" required class="w-full p-2 border border-slate-300 rounded-md text-sm focus:ring-primary-500 focus:border-primary-500"></div>
+                                    <div><label class="block text-xs font-medium text-slate-700 mb-1">Nama Kegiatan</label><input type="text" id="fk_nama" required class="w-full p-2 border border-slate-300 rounded-md text-sm focus:ring-primary-500 focus:border-primary-500"></div>
+                                    <div><label class="block text-xs font-medium text-slate-700 mb-1">Program</label><input type="text" id="fk_prog" class="w-full p-2 border border-slate-300 rounded-md text-sm focus:ring-primary-500 focus:border-primary-500"></div>
+                                    <div><label class="block text-xs font-medium text-slate-700 mb-1">Unit Pelaksana</label>
+                                        <select id="fk_unit" class="w-full p-2 border border-slate-300 rounded-md text-sm focus:ring-primary-500 focus:border-primary-500">
+                                            <option>Seksi Pemerintahan</option><option>Seksi Ekbang</option><option>Seksi Kesra</option><option>Subbag Umum</option><option>Subbag Keuangan</option>
+                                        </select>
+                                    </div>
+                                    <div><label class="block text-xs font-medium text-slate-700 mb-1">Pagu Anggaran (Rp)</label><input type="number" id="fk_pagu" required class="w-full p-2 border border-slate-300 rounded-md text-sm focus:ring-primary-500 focus:border-primary-500"></div>
+                                    <div><label class="block text-xs font-medium text-slate-700 mb-1">PIC</label><input type="text" id="fk_pic" required class="w-full p-2 border border-slate-300 rounded-md text-sm focus:ring-primary-500 focus:border-primary-500"></div>
+                                </div>
+                                <div class="bg-blue-50 p-3 rounded-lg border border-blue-100 mt-4 text-xs text-blue-800 flex gap-2">
+                                    <i class="ph ph-info mt-0.5"></i>
+                                    <p>Sistem akan secara otomatis membuat <b>8 Tahapan Monitoring</b> (Mulai dari KAK hingga Laporan) setelah kegiatan ini disimpan.</p>
+                                </div>
+                            </form>
+                        </div>
+                        <div class="p-4 border-t border-slate-100 flex justify-end gap-2 bg-slate-50">
+                            <button onclick="closeFormKegiatan()" class="px-4 py-2 text-sm text-slate-600 bg-white border border-slate-300 rounded-md hover:bg-slate-50">Batal</button>
+                            <button type="submit" form="form-kegiatan" class="px-4 py-2 text-sm text-white bg-primary-600 rounded-md hover:bg-primary-700 shadow-sm shadow-primary-600/30">Simpan & Buat Tahapan</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // --- STREAMING_CHUNK:CRUD Kegitan & Auto Generate Stages Logic ---
+        function openFormKegiatan() {
+            document.getElementById('modal-kegiatan').classList.remove('hidden');
+            document.getElementById('modal-kegiatan').classList.add('flex');
+            document.getElementById('form-kegiatan').reset();
+        }
+        function closeFormKegiatan() {
+            document.getElementById('modal-kegiatan').classList.add('hidden');
+            document.getElementById('modal-kegiatan').classList.remove('flex');
+        }
+
+        function saveKegiatan(e) {
+            e.preventDefault();
+            // 1. Create Kegiatan
+            const kId = 'K' + Date.now();
+            const newK = {
+                id: kId,
+                kode_kegiatan: document.getElementById('fk_kode').value,
+                nama_kegiatan: document.getElementById('fk_nama').value,
+                program: document.getElementById('fk_prog').value,
+                unit: document.getElementById('fk_unit').value,
+                pagu: Number(document.getElementById('fk_pagu').value),
+                pic: document.getElementById('fk_pic').value,
+                realisasi: 0,
+                tanggal_mulai: new Date().toISOString().split('T')[0], // default today
+                tanggal_selesai: '', 
+                status: 'Belum Dimulai',
+                progres: 0
+            };
+            state.kegiatan.push(newK);
+
+            // 2. OTOMATIS MEMBUAT 8 TAHAPAN
+            let today = new Date();
+            TAHAPAN_MASTER.forEach((tm, idx) => {
+                // Calculate targets sequentially
+                let start = new Date(today);
+                if (idx > 0) {
+                    start.setDate(start.getDate() + (TAHAPAN_MASTER.slice(0, idx).reduce((s, x) => s + x.hari, 0)));
+                }
+                let end = new Date(start);
+                end.setDate(start.getDate() + tm.hari);
+
+                state.tahapan.push({
+                    id: `T-${kId}-${tm.no}`,
+                    kegiatan_id: kId,
+                    nomor_tahap: tm.no,
+                    nama_tahap: tm.nama,
+                    bobot: 12.5,
+                    target_mulai: start.toISOString().split('T')[0],
+                    target_selesai: end.toISOString().split('T')[0],
+                    tanggal_realisasi: '',
+                    progres: 0,
+                    status: 'Belum Dimulai',
+                    pic: newK.pic,
+                    kendala: '', tindak_lanjut: '', catatan: '',
+                    nilai_rab: 0, nilai_hps: 0, nilai_kontrak: 0
+                });
+            });
+
+            closeFormKegiatan();
+            showToast('Kegiatan berhasil ditambahkan beserta 8 tahapannya!');
+            navigate('kegiatan'); // refresh list
+        }
+
+        function deleteKegiatan(id) {
+            showDialog('Hapus Kegiatan?', 'Tindakan ini juga akan menghapus 8 tahapan di dalamnya. Lanjutkan?', 'error', () => {
+                state.kegiatan = state.kegiatan.filter(k => k.id !== id);
+                state.tahapan = state.tahapan.filter(t => t.kegiatan_id !== id);
+                showToast('Kegiatan berhasil dihapus.');
+                navigate('kegiatan');
+            });
+        }
+
+        // --- STREAMING_CHUNK:Detail Kegiatan & 8 Stages Timeline ---
+        function viewKegiatanDetail(id) {
+            const k = state.kegiatan.find(x => x.id === id);
+            if(!k) return `<p>Data tidak ditemukan</p>`;
+            
+            const tahapan = state.tahapan.filter(t => t.kegiatan_id === id).sort((a,b)=>a.nomor_tahap-b.nomor_tahap);
+
+            return `
+                <div class="space-y-6">
+                    <!-- Header Action -->
+                    <button onclick="navigate('kegiatan')" class="text-sm font-medium text-slate-500 hover:text-primary-600 flex items-center gap-1 transition-colors">
+                        <i class="ph ph-arrow-left"></i> Kembali ke Daftar
+                    </button>
+
+                    <!-- Card Info -->
+                    <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+                        <div class="flex flex-col md:flex-row justify-between gap-4 border-b border-slate-100 pb-4 mb-4">
+                            <div>
+                                <h2 class="text-xl font-bold text-slate-800">${k.nama_kegiatan}</h2>
+                                <p class="text-sm text-slate-500 mt-1">${k.kode_kegiatan} • ${k.unit}</p>
+                            </div>
+                            <div class="text-right shrink-0">
+                                <span class="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider border ${getStatusColor(k.status)}">
+                                    ${k.status}
+                                </span>
+                            </div>
+                        </div>
+                        
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-6">
+                            <div><p class="text-xs text-slate-400 font-medium mb-1">Pagu Anggaran</p><p class="font-bold text-slate-800">${formatRp(k.pagu)}</p></div>
+                            <div><p class="text-xs text-slate-400 font-medium mb-1">Realisasi (Keuangan)</p><p class="font-bold text-green-600">${formatRp(k.realisasi)}</p></div>
+                            <div><p class="text-xs text-slate-400 font-medium mb-1">Total Progres (Fisik)</p>
+                                <div class="flex items-center gap-2 mt-1">
+                                    <div class="w-full bg-slate-200 rounded-full h-2"><div class="bg-primary-600 h-2 rounded-full" style="width: ${k.progres}%"></div></div>
+                                    <span class="text-sm font-bold">${k.progres.toFixed(1)}%</span>
+                                </div>
+                            </div>
+                            <div><p class="text-xs text-slate-400 font-medium mb-1">PIC / PJ</p><p class="font-medium text-slate-700 text-sm">${k.pic} / ${k.penanggung_jawab}</p></div>
+                        </div>
+                    </div>
+
+                    <!-- 8 STAGES TIMELINE -->
+                    <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+                        <h3 class="text-lg font-bold text-slate-800 mb-6">Progres 8 Tahapan Wajib</h3>
+                        
+                        <div class="relative">
+                            <!-- Line connector -->
+                            <div class="absolute left-6 top-8 bottom-8 w-0.5 bg-slate-200 md:hidden"></div>
+                            
+                            <div class="flex flex-col md:flex-row gap-4 md:gap-2 justify-between w-full overflow-x-auto pb-4 hide-scroll relative z-10">
+                                ${tahapan.map((t, index) => {
+                                    const isCompleted = t.progres === 100;
+                                    const isCurrent = t.progres > 0 && t.progres < 100;
+                                    const colorCls = isCompleted ? 'bg-green-500 border-green-500 text-white' : 
+                                                     isCurrent ? 'bg-white border-blue-500 text-blue-600' : 
+                                                     'bg-white border-slate-300 text-slate-400';
+                                    
+                                    const lineCls = index === 0 ? '' : 
+                                                    (tahapan[index-1].progres === 100 ? 'bg-green-500' : 'bg-slate-200');
+
+                                    return `
+                                    <div class="relative flex md:flex-col items-center md:items-start gap-4 md:gap-0 flex-1 min-w-[120px] group cursor-pointer" onclick="openStageModal('${t.id}')">
+                                        <!-- Line (Desktop) -->
+                                        ${index > 0 ? `<div class="hidden md:block absolute top-[15px] right-[calc(50%+16px)] left-[calc(-50%+16px)] h-[2px] ${lineCls} -z-10 transition-colors"></div>` : ''}
+                                        
+                                        <!-- Circle -->
+                                        <div class="w-8 h-8 rounded-full border-2 flex items-center justify-center font-bold text-sm shrink-0 transition-all group-hover:scale-110 shadow-sm md:mx-auto z-10 ${colorCls}">
+                                            ${isCompleted ? '<i class="ph ph-check"></i>' : t.nomor_tahap}
+                                        </div>
+                                        
+                                        <!-- Info -->
+                                        <div class="md:mt-3 md:text-center w-full">
+                                            <p class="text-xs font-bold text-slate-700 leading-tight md:h-8 flex items-center justify-start md:justify-center group-hover:text-primary-600 transition-colors">${t.nama_tahap}</p>
+                                            <div class="w-full bg-slate-100 h-1.5 rounded-full mt-2 hidden md:block"><div class="bg-primary-500 h-1.5 rounded-full" style="width:${t.progres}%"></div></div>
+                                            <p class="text-[10px] text-slate-400 mt-1 uppercase hidden md:block">${t.status}</p>
+                                            
+                                            <!-- Mobile Progress info -->
+                                            <div class="md:hidden mt-1">
+                                                <div class="flex justify-between text-[10px]"><span>${t.status}</span> <span>${t.progres}%</span></div>
+                                                <div class="w-full bg-slate-100 h-1 rounded-full mt-1"><div class="bg-primary-500 h-1 rounded-full" style="width:${t.progres}%"></div></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+                        <div class="mt-4 text-xs text-slate-500 text-center bg-slate-50 p-2 rounded">
+                            <i class="ph ph-info"></i> Klik pada ikon angka tahapan di atas untuk mengupdate progres, status, atau mengunggah dokumen.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Stage Edit Modal (Hidden) -->
+                <div id="modal-stage" class="fixed inset-0 z-[100] hidden items-center justify-center">
+                    <div class="modal-overlay absolute inset-0 bg-slate-900/50 backdrop-blur-sm" onclick="closeStageModal()"></div>
+                    <div class="modal-content relative bg-white rounded-xl shadow-2xl w-full max-w-lg m-4 flex flex-col border border-slate-100 max-h-[90vh]">
+                        <div class="p-4 border-b border-slate-100 bg-slate-50 flex justify-between items-center rounded-t-xl">
+                            <div>
+                                <p class="text-xs text-primary-600 font-bold uppercase" id="ms-no">TAHAP X</p>
+                                <h3 class="text-lg font-bold text-slate-800" id="ms-title">Nama Tahap</h3>
+                            </div>
+                            <button onclick="closeStageModal()" class="text-slate-400 hover:text-slate-600"><i class="ph ph-x text-xl"></i></button>
+                        </div>
+                        
+                        <div class="p-6 overflow-y-auto custom-scrollbar">
+                            <form id="form-stage" class="space-y-4">
+                                <input type="hidden" id="ms-id">
+                                <input type="hidden" id="ms-keg-id">
+                                
+                                <div class="grid grid-cols-2 gap-4">
+                                    <div><label class="block text-xs font-medium text-slate-500 mb-1">Target Mulai</label><p class="text-sm font-semibold" id="ms-target-mulai">-</p></div>
+                                    <div><label class="block text-xs font-medium text-slate-500 mb-1">Target Selesai</label><p class="text-sm font-semibold text-red-600" id="ms-target-selesai">-</p></div>
+                                </div>
+
+                                <div class="bg-slate-50 p-3 rounded-lg border border-slate-200">
+                                    <label class="block text-xs font-medium text-slate-700 mb-2">Update Progres (%)</label>
+                                    <div class="flex items-center gap-3">
+                                        <input type="range" id="ms-progres-range" min="0" max="100" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-primary-600" oninput="document.getElementById('ms-progres-number').value=this.value">
+                                        <input type="number" id="ms-progres-number" min="0" max="100" class="w-16 p-1 text-center border border-slate-300 rounded text-sm font-bold text-primary-700 focus:outline-none" oninput="document.getElementById('ms-progres-range').value=this.value">
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-700 mb-1">Status Manual (Opsional)</label>
+                                    <select id="ms-status" class="w-full p-2 border border-slate-300 rounded-md text-sm focus:ring-primary-500">
+                                        <option value="Belum Dimulai">Belum Dimulai</option>
+                                        <option value="Dalam Proses">Dalam Proses</option>
+                                        <option value="Selesai">Selesai</option>
+                                        <option value="Terkendala">Terkendala</option>
+                                        <!-- Terlambat is auto-calculated -->
+                                    </select>
+                                </div>
+
+                                <div id="ms-kendala-group" class="hidden">
+                                    <label class="block text-xs font-medium text-slate-700 mb-1 text-orange-600">Kendala & Tindak Lanjut</label>
+                                    <textarea id="ms-kendala" rows="2" placeholder="Jelaskan kendala..." class="w-full p-2 border border-orange-300 rounded-md text-sm mb-2 focus:ring-orange-500"></textarea>
+                                    <textarea id="ms-tindak" rows="2" placeholder="Rencana tindak lanjut..." class="w-full p-2 border border-orange-300 rounded-md text-sm focus:ring-orange-500"></textarea>
+                                </div>
+
+                                <!-- Dynamic Fields based on Stage No (e.g., Nilai Kontrak for stage 5) -->
+                                <div id="ms-dynamic-fields" class="bg-blue-50/50 p-3 rounded-lg border border-blue-100 hidden"></div>
+
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-700 mb-1"><i class="ph ph-upload-simple"></i> Upload Dokumen Mockup</label>
+                                    <input type="file" class="w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-primary-50 file:text-primary-700 hover:file:bg-primary-100 cursor-pointer border border-slate-200 rounded-md">
+                                </div>
+                            </form>
+                        </div>
+                        <div class="p-4 border-t border-slate-100 flex justify-end gap-2 bg-slate-50 rounded-b-xl">
+                            <button onclick="closeStageModal()" class="px-4 py-2 text-sm text-slate-600 bg-white border border-slate-300 rounded-md hover:bg-slate-50">Tutup</button>
+                            ${(state.currentUser.role === 'Admin' || state.currentUser.role === 'Pengelola') ? `
+                            <button onclick="saveStageUpdate()" class="px-4 py-2 text-sm text-white bg-primary-600 rounded-md hover:bg-primary-700 shadow-sm shadow-primary-600/30 flex items-center gap-1"><i class="ph ph-floppy-disk"></i> Simpan Update</button>
+                            ` : ''}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // --- STREAMING_CHUNK:Stage Update Logic & Auto Calculations ---
+        function openStageModal(tahapId) {
+            const t = state.tahapan.find(x => x.id === tahapId);
+            const k = state.kegiatan.find(x => x.id === t.kegiatan_id);
+            
+            // LOGIC PENGUNCIAN TAHAPAN
+            if (state.settings.lockStages && t.nomor_tahap > 1) {
+                const prevT = state.tahapan.find(x => x.kegiatan_id === k.id && x.nomor_tahap === (t.nomor_tahap - 1));
+                if (prevT && prevT.progres < 100) {
+                    showDialog('Tahapan Terkunci', `Tahapan sebelumnya (${prevT.nama_tahap}) belum 100% selesai. Apakah Anda yakin ingin mengupdate tahapan ini? (Mengabaikan urutan)`, 'warning', () => openModal(t));
+                    return; // exit early, let dialog handle continuation
+                }
+            }
+            
+            openModal(t);
+
+            function openModal(tData) {
+                document.getElementById('ms-id').value = tData.id;
+                document.getElementById('ms-keg-id').value = tData.kegiatan_id;
+                document.getElementById('ms-no').innerText = `TAHAP ${tData.nomor_tahap}`;
+                document.getElementById('ms-title').innerText = tData.nama_tahap;
+                document.getElementById('ms-target-mulai').innerText = formatTgl(tData.target_mulai);
+                document.getElementById('ms-target-selesai').innerText = formatTgl(tData.target_selesai);
+                
+                document.getElementById('ms-progres-range').value = tData.progres;
+                document.getElementById('ms-progres-number').value = tData.progres;
+                document.getElementById('ms-status').value = tData.status === 'Terlambat' ? 'Dalam Proses' : tData.status; // Reset visually, will be auto-calc
+                
+                document.getElementById('ms-kendala').value = tData.kendala || '';
+                document.getElementById('ms-tindak').value = tData.tindak_lanjut || '';
+
+                // Toggle Kendala fields
+                const statSelect = document.getElementById('ms-status');
+                const kGroup = document.getElementById('ms-kendala-group');
+                statSelect.onchange = (e) => {
+                    if (e.target.value === 'Terkendala') kGroup.classList.remove('hidden');
+                    else kGroup.classList.add('hidden');
+                };
+                statSelect.dispatchEvent(new Event('change'));
+
+                // Dynamic fields (example logic)
+                const dyn = document.getElementById('ms-dynamic-fields');
+                dyn.innerHTML = ''; dyn.classList.add('hidden');
+                if (tData.nomor_tahap === 2) {
+                    dyn.classList.remove('hidden');
+                    dyn.innerHTML = `<label class="block text-xs font-medium text-slate-700 mb-1">Nilai HPS (Rp)</label><input type="number" id="ms-hps" value="${tData.nilai_hps||0}" class="w-full p-2 border border-slate-300 rounded-md text-sm">`;
+                }
+
+                document.getElementById('modal-stage').classList.remove('hidden');
+                document.getElementById('modal-stage').classList.add('flex');
+            }
+        }
+
+        function closeStageModal() {
+            document.getElementById('modal-stage').classList.add('hidden');
+            document.getElementById('modal-stage').classList.remove('flex');
+        }
+
+        function saveStageUpdate() {
+            const tId = document.getElementById('ms-id').value;
+            const kId = document.getElementById('ms-keg-id').value;
+            let t = state.tahapan.find(x => x.id === tId);
+            let k = state.kegiatan.find(x => x.id === kId);
+
+            const oldProgres = t.progres;
+            const newProgres = Number(document.getElementById('ms-progres-number').value);
+            let newStatus = document.getElementById('ms-status').value;
+            
+            // AUTO LOGIC STATUS
+            const today = new Date().toISOString().split('T')[0];
+            if (newProgres === 100) {
+                newStatus = 'Selesai';
+                t.tanggal_realisasi = today;
+            } else if (newProgres === 0 && newStatus !== 'Terkendala') {
+                newStatus = 'Belum Dimulai';
+            } else if (newStatus !== 'Terkendala') {
+                newStatus = 'Dalam Proses';
+                // Cek keterlambatan
+                if (today > t.target_selesai) {
+                    newStatus = 'Terlambat';
+                }
+            }
+
+            t.progres = newProgres;
+            t.status = newStatus;
+            
+            if (newStatus === 'Terkendala') {
+                t.kendala = document.getElementById('ms-kendala').value;
+                t.tindak_lanjut = document.getElementById('ms-tindak').value;
+            } else {
+                t.kendala = ''; t.tindak_lanjut = '';
+            }
+
+            // Save dynamic
+            if (t.nomor_tahap === 2) t.nilai_hps = Number(document.getElementById('ms-hps').value);
+            
+            // RECALCULATE KEGIATAN PROGRES
+            const allT = state.tahapan.filter(x => x.kegiatan_id === kId);
+            const totalP = allT.reduce((sum, x) => sum + x.progres, 0);
+            k.progres = totalP / 8; // Auto rumus 8 tahapan
+
+            // UPDATE KEGIATAN STATUS
+            if (k.progres === 100) k.status = 'Selesai';
+            else if (k.progres === 0) k.status = 'Belum Dimulai';
+            else if (allT.some(x => x.status === 'Terlambat')) k.status = 'Terlambat';
+            else if (allT.some(x => x.status === 'Terkendala')) k.status = 'Terkendala';
+            else k.status = 'Dalam Proses';
+
+            closeStageModal();
+            showToast(`Tahap ${t.nomor_tahap} berhasil diupdate.`);
+            
+            // Re-render
+            navigate('kegiatan-detail', {id: kId});
+        }
+
+        // --- STREAMING_CHUNK:Monitoring 8 Tahapan (Matrix View) ---
+        function viewMonitoring8() {
+            const matrix = TAHAPAN_MASTER.map(tm => {
+                const tahaps = state.tahapan.filter(t => t.nomor_tahap === tm.no);
+                return {
+                    no: tm.no,
+                    nama: tm.nama,
+                    belum: tahaps.filter(t => t.status === 'Belum Dimulai').length,
+                    proses: tahaps.filter(t => t.status === 'Dalam Proses').length,
+                    selesai: tahaps.filter(t => t.status === 'Selesai').length,
+                    terlambat: tahaps.filter(t => t.status === 'Terlambat').length,
+                    terkendala: tahaps.filter(t => t.status === 'Terkendala').length,
+                };
+            });
+
+            return `
+                <div class="space-y-6 h-full flex flex-col">
+                    <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+                        <h2 class="text-xl font-bold text-slate-800 mb-2">Monitoring Status 8 Tahapan</h2>
+                        <p class="text-sm text-slate-500">Melihat konsentrasi penyelesaian dan bottleneck pada setiap tahapan wajib di seluruh kegiatan.</p>
+                    </div>
+
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden flex-1 flex flex-col">
+                        <div class="overflow-auto flex-1 p-0">
+                            <table class="w-full text-left whitespace-nowrap">
+                                <thead class="bg-slate-800 text-white text-xs uppercase font-bold sticky top-0 z-10">
+                                    <tr>
+                                        <th class="px-4 py-3 text-center w-12">No</th>
+                                        <th class="px-4 py-3">Nama Tahapan</th>
+                                        <th class="px-4 py-3 text-center bg-slate-700">Belum Dimulai</th>
+                                        <th class="px-4 py-3 text-center bg-blue-900">Dalam Proses</th>
+                                        <th class="px-4 py-3 text-center bg-green-900">Selesai</th>
+                                        <th class="px-4 py-3 text-center bg-red-900">Terlambat</th>
+                                        <th class="px-4 py-3 text-center bg-orange-900">Terkendala</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100">
+                                    ${matrix.map(m => `
+                                        <tr class="hover:bg-slate-50">
+                                            <td class="px-4 py-3 text-center font-bold text-slate-500">${m.no}</td>
+                                            <td class="px-4 py-3 font-medium text-slate-800">${m.nama}</td>
+                                            <td class="px-4 py-3 text-center text-slate-600">${m.belum}</td>
+                                            <td class="px-4 py-3 text-center text-blue-600 font-bold">${m.proses}</td>
+                                            <td class="px-4 py-3 text-center text-green-600 font-bold">${m.selesai}</td>
+                                            <td class="px-4 py-3 text-center ${m.terlambat>0?'text-red-600 font-bold bg-red-50':''}">${m.terlambat}</td>
+                                            <td class="px-4 py-3 text-center ${m.terkendala>0?'text-orange-600 font-bold bg-orange-50':''}">${m.terkendala}</td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // --- STREAMING_CHUNK:Monitoring Anggaran ---
+        function viewAnggaran() {
+            return `
+                <div class="space-y-6">
+                    <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+                        <h2 class="text-xl font-bold text-slate-800">Monitoring Penyerapan Anggaran</h2>
+                    </div>
+                    <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 h-96">
+                        <canvas id="chart-anggaran-bar"></canvas>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderAnggaranCharts() {
+            const ctx = document.getElementById('chart-anggaran-bar');
+            if(!ctx) return;
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: state.kegiatan.map(k => k.id),
+                    datasets: [
+                        { label: 'Pagu Anggaran', data: state.kegiatan.map(k => k.pagu), backgroundColor: '#cbd5e1' },
+                        { label: 'Realisasi', data: state.kegiatan.map(k => k.realisasi), backgroundColor: '#10b981' }
+                    ]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+        }
+
+        // --- STREAMING_CHUNK:Early Warning System ---
+        function viewEarlyWarning() {
+            const issues = [];
+            state.kegiatan.forEach(k => {
+                const kTahaps = state.tahapan.filter(t => t.kegiatan_id === k.id);
+                kTahaps.forEach(t => {
+                    if (t.status === 'Terlambat') issues.push({k, t, type: 'RISIKO TINGGI', msg: 'Melewati batas target waktu'});
+                    else if (t.status === 'Terkendala') issues.push({k, t, type: 'PERLU PERHATIAN', msg: 'Terdapat kendala: ' + t.kendala});
+                });
+            });
+
+            return `
+                <div class="space-y-6">
+                    <div class="flex items-center gap-3">
+                        <div class="p-3 bg-red-100 text-red-600 rounded-lg"><i class="ph ph-warning-circle text-2xl"></i></div>
+                        <div><h2 class="text-xl font-bold text-slate-800">Early Warning System</h2><p class="text-sm text-slate-500">Deteksi otomatis kegiatan yang mengalami keterlambatan atau kendala.</p></div>
+                    </div>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        ${issues.length === 0 ? '<div class="col-span-2 text-center p-8 bg-green-50 text-green-700 rounded-xl border border-green-200"><i class="ph ph-shield-check text-4xl mb-2"></i><p class="font-bold">Aman! Tidak ada deteksi keterlambatan saat ini.</p></div>' : 
+                          issues.map(i => `
+                            <div class="bg-white p-5 rounded-xl border-l-4 ${i.type === 'RISIKO TINGGI' ? 'border-red-500' : 'border-orange-500'} shadow-sm flex flex-col justify-between">
+                                <div>
+                                    <div class="flex justify-between items-start mb-2">
+                                        <span class="text-[10px] font-bold px-2 py-0.5 rounded uppercase ${i.type === 'RISIKO TINGGI' ? 'bg-red-100 text-red-700' : 'bg-orange-100 text-orange-700'}">${i.type}</span>
+                                        <span class="text-xs text-slate-400">${i.t.status}</span>
+                                    </div>
+                                    <h4 class="font-bold text-slate-800 text-sm mb-1">${i.k.nama_kegiatan}</h4>
+                                    <p class="text-xs font-medium text-slate-600 bg-slate-100 px-2 py-1 rounded inline-block mb-2">Tahap ${i.t.nomor_tahap}: ${i.t.nama_tahap}</p>
+                                    <p class="text-sm text-slate-500">${i.msg}</p>
+                                </div>
+                                <button onclick="navigate('kegiatan-detail', {id: '${i.k.id}'})" class="mt-4 text-xs font-bold text-blue-600 hover:text-blue-800 self-end">Lihat Detail &rarr;</button>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        // --- STREAMING_CHUNK:Manajemen Pengguna (Admin) ---
+        function viewUsers() {
+            return `
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden flex flex-col h-[calc(100vh-120px)]">
+                    <div class="p-4 border-b border-slate-200 flex justify-between items-center bg-slate-50/50">
+                        <h3 class="text-lg font-bold text-slate-800">Manajemen Pengguna</h3>
+                        <button onclick="alert('Fungsi tambah user disimulasikan')" class="bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-2">
+                            <i class="ph ph-user-plus"></i> Tambah
+                        </button>
+                    </div>
+                    <div class="flex-1 overflow-auto p-4">
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            ${state.users.map(u => `
+                                <div class="border border-slate-200 rounded-xl p-4 flex items-center gap-4 hover:shadow-md transition-shadow">
+                                    <div class="w-12 h-12 bg-slate-100 rounded-full flex items-center justify-center text-xl font-bold text-slate-600">${u.nama.charAt(0)}</div>
+                                    <div class="flex-1">
+                                        <h4 class="font-bold text-slate-800">${u.nama}</h4>
+                                        <p class="text-xs text-slate-500">@${u.username} • ${u.role}</p>
+                                    </div>
+                                    <button class="text-slate-400 hover:text-primary-600"><i class="ph ph-pencil-simple text-lg"></i></button>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Stub for Kendala view
+        function viewKendala() {
+            return `<div class="p-8 bg-white rounded-xl text-center"><i class="ph ph-wrench text-4xl text-slate-300 mb-2"></i><p>Modul Kendala & Tindak Lanjut.</p></div>`;
+        }
+
+        // --- STREAMING_CHUNK:Dokumen Repository ---
+        function viewRepository() {
+            const tbody = state.kegiatan.map((k, idx) => {
+                const tahapanKegiatan = state.tahapan.filter(t => t.kegiatan_id === k.id);
+                // Menghitung jumlah dokumen tersedia berdasarkan progres > 0 (simulasi dokumen terunggah)
+                const docCount = tahapanKegiatan.filter(t => t.progres > 0).length;
+                
+                return `
+                <tr class="hover:bg-slate-50 transition-colors border-b border-slate-100 last:border-0">
+                    <td class="px-4 py-3 text-sm text-slate-500 text-center">${idx + 1}</td>
+                    <td class="px-4 py-3">
+                        <p class="text-sm font-bold text-slate-800">${k.kode_kegiatan}</p>
+                        <p class="text-xs text-slate-500 line-clamp-1 w-48" title="${k.nama_kegiatan}">${k.nama_kegiatan}</p>
+                    </td>
+                    <td class="px-4 py-3 text-sm text-slate-600">${k.unit}</td>
+                    <td class="px-4 py-3 text-sm">
+                        <span class="bg-blue-50 border border-blue-100 text-blue-700 py-1 px-2 rounded-md text-xs font-bold">${docCount} / 8 Arsip</span>
+                    </td>
+                    <td class="px-4 py-3 text-center">
+                        <button onclick="openRepoModal('${k.id}')" class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors flex items-center gap-1 mx-auto shadow-sm">
+                            <i class="ph ph-folder-open text-lg text-primary-500"></i> Buka Folder
+                        </button>
+                    </td>
+                </tr>
+            `}).join('');
+
+            return `
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden flex flex-col h-[calc(100vh-120px)]">
+                    <div class="p-4 border-b border-slate-200 flex flex-col sm:flex-row justify-between items-center gap-4 bg-slate-50/50">
+                        <div>
+                            <h3 class="text-lg font-bold text-slate-800">Dokumen Repository</h3>
+                            <p class="text-sm text-slate-500">Pusat arsip berkas KAK, RAB, Spesifikasi, Kontrak, dll.</p>
+                        </div>
+                        <div class="relative w-full sm:w-64">
+                            <i class="ph ph-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                            <input type="text" placeholder="Cari kegiatan..." class="pl-9 pr-4 py-2 text-sm border border-slate-200 rounded-lg focus:ring-2 focus:ring-primary-500 w-full">
+                        </div>
+                    </div>
+                    
+                    <div class="flex-1 overflow-auto">
+                        <table class="w-full text-left whitespace-nowrap">
+                            <thead class="bg-slate-100 text-slate-600 text-xs uppercase font-bold sticky top-0 z-10">
+                                <tr>
+                                    <th class="px-4 py-3 text-center w-12">No</th>
+                                    <th class="px-4 py-3">Kode & Nama Kegiatan</th>
+                                    <th class="px-4 py-3">Unit Pelaksana</th>
+                                    <th class="px-4 py-3">Status Arsip</th>
+                                    <th class="px-4 py-3 text-center w-32">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${tbody}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Repo Modal -->
+                <div id="modal-repo" class="fixed inset-0 z-[100] hidden items-center justify-center">
+                    <div class="modal-overlay absolute inset-0 bg-slate-900/50 backdrop-blur-sm" onclick="closeRepoModal()"></div>
+                    <div class="modal-content relative bg-white rounded-xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-hidden flex flex-col border border-slate-100 m-4">
+                        <div class="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50">
+                            <div>
+                                <h3 class="text-lg font-bold text-slate-800">Folder Dokumen Kegiatan</h3>
+                                <p class="text-xs text-slate-500" id="repo-keg-nama">Nama Kegiatan</p>
+                            </div>
+                            <button onclick="closeRepoModal()" class="text-slate-400 hover:text-slate-600"><i class="ph ph-x text-xl"></i></button>
+                        </div>
+                        <div class="p-6 overflow-y-auto custom-scrollbar flex-1 bg-slate-50/50">
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="repo-doc-list">
+                                <!-- Doc items injected here -->
+                            </div>
+                        </div>
+                        <div class="p-4 border-t border-slate-100 flex justify-end gap-2 bg-white rounded-b-xl">
+                            <button onclick="closeRepoModal()" class="px-4 py-2 text-sm text-slate-600 bg-slate-100 rounded-md hover:bg-slate-200">Tutup</button>
+                            <button onclick="downloadAllRepo()" class="px-4 py-2 text-sm text-white bg-primary-600 rounded-md hover:bg-primary-700 shadow-sm shadow-primary-600/30 flex items-center gap-2">
+                                <i class="ph ph-download-simple"></i> Unduh Semua ZIP
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        let currentRepoKegiatanId = null;
+
+        function openRepoModal(kegiatanId) {
+            currentRepoKegiatanId = kegiatanId;
+            const k = state.kegiatan.find(x => x.id === kegiatanId);
+            document.getElementById('repo-keg-nama').innerText = k.kode_kegiatan + ' - ' + k.nama_kegiatan;
+            
+            const tahapan = state.tahapan.filter(t => t.kegiatan_id === kegiatanId).sort((a,b) => a.nomor_tahap - b.nomor_tahap);
+            
+            const docList = document.getElementById('repo-doc-list');
+            docList.innerHTML = tahapan.map(t => {
+                const hasDoc = t.progres > 0;
+                const docName = `Arsip_${t.nama_tahap.replace(/\s+/g, '_')}.pdf`;
+                
+                return `
+                <div class="bg-white p-4 rounded-xl border ${hasDoc ? 'border-slate-200 shadow-sm' : 'border-dashed border-slate-300 opacity-60'} flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="${hasDoc ? 'bg-red-50 text-red-500' : 'bg-slate-100 text-slate-400'} p-2.5 rounded-lg">
+                            <i class="ph ${hasDoc ? 'ph-file-pdf' : 'ph-file-dashed'} text-2xl"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs font-bold text-slate-700">${t.nama_tahap}</p>
+                            <p class="text-[10px] text-slate-500 mt-0.5">${hasDoc ? docName : 'Belum ada dokumen'}</p>
+                        </div>
+                    </div>
+                    ${hasDoc ? `
+                    <button onclick="downloadDoc('${docName}')" class="p-2 text-primary-600 hover:bg-primary-50 rounded-lg transition-colors border border-transparent hover:border-primary-100" title="Unduh Dokumen">
+                        <i class="ph ph-download-simple text-lg"></i>
+                    </button>
+                    ` : ''}
+                </div>
+                `;
+            }).join('');
+            
+            document.getElementById('modal-repo').classList.remove('hidden');
+            document.getElementById('modal-repo').classList.add('flex');
+        }
+
+        function closeRepoModal() {
+            document.getElementById('modal-repo').classList.add('hidden');
+            document.getElementById('modal-repo').classList.remove('flex');
+        }
+
+        function downloadDoc(filename) {
+            showToast(`Mengunduh dokumen: ${filename}`, "success");
+        }
+
+        function downloadAllRepo() {
+            showToast("Mempersiapkan file ZIP. Mengunduh semua dokumen...", "success");
+        }
+
+        // --- STREAMING_CHUNK:Laporan Monitoring ---
+        function viewLaporan() {
+            return `
+                <div class="space-y-6">
+                    <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 flex flex-col sm:flex-row justify-between items-center gap-4">
+                        <div>
+                            <h2 class="text-xl font-bold text-slate-800">Laporan Monitoring</h2>
+                            <p class="text-sm text-slate-500 mt-1">Unduh data kegiatan dan progres tahapan ke dalam format Excel (CSV) atau cetak dokumen PDF.</p>
+                        </div>
+                        <div class="flex items-center gap-3 w-full sm:w-auto">
+                            <button onclick="printPDFReport()" class="flex-1 sm:flex-none bg-slate-800 hover:bg-slate-900 text-white px-5 py-2.5 rounded-lg text-sm font-medium transition-colors flex items-center justify-center gap-2 shadow-sm whitespace-nowrap">
+                                <i class="ph ph-printer text-lg"></i> Cetak / Print PDF
+                            </button>
+                            <button onclick="exportToExcel()" class="flex-1 sm:flex-none bg-green-600 hover:bg-green-700 text-white px-5 py-2.5 rounded-lg text-sm font-medium transition-colors flex items-center justify-center gap-2 shadow-sm whitespace-nowrap">
+                                <i class="ph ph-download-simple text-lg"></i> Export Excel
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-blue-50 p-5 rounded-xl border border-blue-100 flex items-start gap-4">
+                        <i class="ph ph-info mt-0.5 text-blue-600 text-xl shrink-0"></i>
+                        <div class="text-sm text-blue-800">
+                            <p class="font-bold mb-2">Informasi Export File</p>
+                            <p class="mb-2">Sistem akan men-generate laporan dalam format <b>CSV (Comma Separated Values)</b> yang dapat langsung dibuka menggunakan aplikasi Microsoft Excel atau Google Sheets.</p>
+                            <p>Data yang tercakup dalam laporan meliputi:</p>
+                            <ul class="list-disc ml-5 mt-1 space-y-1">
+                                <li>Kode dan Nama Kegiatan</li>
+                                <li>Unit Pelaksana / PIC</li>
+                                <li>Pagu Anggaran & Realisasi (Rupiah)</li>
+                                <li>Progres Keseluruhan (%)</li>
+                                <li>Status Pelaksanaan Saat Ini</li>
+                            </ul>
+                        </div>
+                    </div>
+                    
+                    <!-- Preview Table -->
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                        <div class="p-4 border-b border-slate-200 bg-slate-50">
+                            <h3 class="text-sm font-bold text-slate-700">Preview Data Kegiatan (${state.kegiatan.length} entri)</h3>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left whitespace-nowrap">
+                                <thead class="bg-slate-100 text-slate-600 text-xs uppercase font-bold">
+                                    <tr>
+                                        <th class="px-4 py-3">Kode Kegiatan</th>
+                                        <th class="px-4 py-3">Nama Kegiatan</th>
+                                        <th class="px-4 py-3">Pagu</th>
+                                        <th class="px-4 py-3">Progres</th>
+                                        <th class="px-4 py-3">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100 text-sm">
+                                    ${state.kegiatan.slice(0, 5).map(k => `
+                                        <tr class="hover:bg-slate-50">
+                                            <td class="px-4 py-3 font-medium text-slate-700">${k.kode_kegiatan}</td>
+                                            <td class="px-4 py-3 text-slate-600 truncate max-w-xs" title="${k.nama_kegiatan}">${k.nama_kegiatan}</td>
+                                            <td class="px-4 py-3 text-slate-600">${formatRp(k.pagu)}</td>
+                                            <td class="px-4 py-3 text-slate-600">${k.progres.toFixed(1)}%</td>
+                                            <td class="px-4 py-3"><span class="text-xs font-bold px-2 py-1 rounded border ${getStatusColor(k.status)}">${k.status}</span></td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                        ${state.kegiatan.length > 5 ? `<div class="p-3 text-center text-xs text-slate-500 bg-slate-50 border-t border-slate-100">Menampilkan 5 baris pertama sebagai preview. Silakan Export untuk melihat seluruh data.</div>` : ''}
+                    </div>
+                </div>
+            `;
+        }
+
+        function exportToExcel() {
+            // Menambahkan UTF-8 BOM agar Excel dapat membaca karakter encoding dengan benar
+            let csvContent = "\uFEFF";
+            
+            const headers = ["No", "Kode Kegiatan", "Nama Kegiatan", "Unit Pelaksana", "Pagu Anggaran", "Realisasi", "Progres (%)", "Status"];
+            csvContent += headers.join(";") + "\n"; 
+            
+            state.kegiatan.forEach((k, index) => {
+                const escapeTxt = (txt) => '"' + String(txt).replace(/"/g, '""') + '"';
+                
+                const row = [
+                    index + 1,
+                    escapeTxt(k.kode_kegiatan),
+                    escapeTxt(k.nama_kegiatan),
+                    escapeTxt(k.unit),
+                    k.pagu,
+                    k.realisasi,
+                    k.progres.toFixed(2),
+                    escapeTxt(k.status)
+                ];
+                csvContent += row.join(";") + "\n";
+            });
+            
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            const url = URL.createObjectURL(blob);
+            link.setAttribute("href", url);
+            link.setAttribute("download", "Laporan_Monitoring_TANGKAS.csv");
+            link.style.visibility = 'hidden';
+            
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            
+            showToast("Laporan Excel (CSV) berhasil diunduh!", "success");
+        }
+
+        function printPDFReport() {
+            const printWindow = window.open('', '_blank');
+            const totalPagu = state.kegiatan.reduce((s, k) => s + k.pagu, 0);
+            const totalReal = state.kegiatan.reduce((s, k) => s + k.realisasi, 0);
+            const avgProgress = state.kegiatan.length ? (state.kegiatan.reduce((s, k) => s + k.progres, 0) / state.kegiatan.length).toFixed(1) : 0;
+
+            const htmlContent = `
+                <!DOCTYPE html>
+                <html lang="id">
+                <head>
+                    <meta charset="UTF-8">
+                    <title>Laporan Resmi TANGKAS - Kecamatan Menteng</title>
+                    <style>
+                        body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #333; margin: 0; padding: 20px; font-size: 12px; }
+                        .header { text-align: center; border-bottom: 2px solid #333; padding-bottom: 15px; margin-bottom: 20px; }
+                        .header h1 { margin: 0; font-size: 18px; text-transform: uppercase; }
+                        .header h2 { margin: 5px 0; font-size: 14px; font-weight: normal; color: #555; }
+                        .summary { display: flex; justify-content: space-between; margin-bottom: 20px; background: #f8fafc; padding: 10px; border: 1px solid #e2e8f0; }
+                        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+                        th, td { border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; }
+                        th { background-color: #f1f5f9; font-weight: bold; }
+                        .text-right { text-align: right; }
+                        .text-center { text-align: center; }
+                        .footer { margin-top: 30px; display: flex; justify-content: flex-end; }
+                        .signature { text-align: center; width: 200px; }
+                        @media print {
+                            button { display: none; }
+                        }
+                    </style>
+                </head>
+                <body>
+                    <div class="header">
+                        <h1>Pemerintah Provinsi Daerah Khusus Ibukota Jakarta</h1>
+                        <h2>Kota Administrasi Jakarta Pusat • Kecamatan Menteng</h2>
+                        <h1 style="margin-top: 10px; font-size: 16px;">Laporan Resmi Tahapan Pelaksanaan Kegiatan (TANGKAS)</h1>
+                        <p style="margin: 5px 0 0 0; color: #666;">Tahun Anggaran 2026 • Dicetak pada: ${new Date().toLocaleDateString('id-ID', { dateStyle: 'full' })}</p>
+                    </div>
+
+                    <div class="summary">
+                        <div><b>Total Kegiatan:</b> ${state.kegiatan.length} Kegiatan</div>
+                        <div><b>Rata-rata Progres:</b> ${avgProgress}%</div>
+                        <div><b>Total Pagu:</b> ${formatRp(totalPagu)}</div>
+                        <div><b>Total Realisasi:</b> ${formatRp(totalReal)}</div>
+                    </div>
+
+                    <table>
+                        <thead>
+                            <tr>
+                                <th class="text-center" style="width: 40px;">No</th>
+                                <th>Kode & Nama Kegiatan</th>
+                                <th>Unit Pelaksana</th>
+                                <th class="text-right">Pagu Anggaran</th>
+                                <th class="text-center">Progres</th>
+                                <th class="text-center">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${state.kegiatan.map((k, idx) => `
+                                <tr>
+                                    <td class="text-center">${idx + 1}</td>
+                                    <td><strong>${k.kode_kegiatan}</strong><br>${k.nama_kegiatan}</td>
+                                    <td>${k.unit}</td>
+                                    <td class="text-right">${formatRp(k.pagu)}</td>
+                                    <td class="text-center">${k.progres.toFixed(1)}%</td>
+                                    <td class="text-center"><strong>${k.status}</strong></td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+
+                    <div class="footer">
+                        <div class="signature">
+                            <p>Jakarta, ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+                            <p>Camat Menteng</p>
+                            <br><br><br>
+                            <p><strong>( ________________________ )</strong></p>
+                        </div>
+                    </div>
+
+                    <script>
+                        window.onload = function() {
+                            window.print();
+                        }
+                    <\/script>
+                </body>
+                </html>
+            `;
+
+            printWindow.document.write(htmlContent);
+            printWindow.document.close();
+        }
+
+    </script>
+</body>
+</html>
